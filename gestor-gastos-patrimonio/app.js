@@ -1491,7 +1491,6 @@
 
     // Botones rápidos
     $("fab-add-tx").addEventListener("click", () => openTxModal({ type: "expense" }));
-    $("desktop-add-btn").addEventListener("click", () => openTxModal({ type: "expense" }));
     $("quick-add-expense-btn").addEventListener("click", () => openTxModal({ type: "expense" }));
     $("quick-add-income-btn").addEventListener("click", () => openTxModal({ type: "income" }));
     $("quick-add-wealth-btn").addEventListener("click", () => openAssetModal());
