@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gestor de Gastos</title>
+  <meta name="description" content="App local, rápida e intuitiva para gestionar gastos y patrimonio por perfil." />
+  <meta name="theme-color" content="#0b1412" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Gestor Gastos" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- PANTALLA DE CONTRASEÑA / PIN (si está configurada) -->
+  <div id="lock-screen" class="onboarding hidden">
+    <div class="auth-card">
+      <div class="brand-badge" style="margin: 0 auto 14px;">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      </div>
+      <h2>Gestor de Gastos</h2>
+      <p class="onboarding-sub" style="margin-bottom: 18px;">Introduce tu contraseña o PIN para entrar</p>
+      <form id="lock-form" class="form-stack">
+        <input id="lock-input" class="pin-input" type="password" placeholder="••••" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary btn-lg">Desbloquear</button>
+      </form>
+      <p id="lock-error" class="error-text hidden">Contraseña incorrecta</p>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE BIENVENIDA / ONBOARDING (Solo cuando no hay perfiles) -->
+  <div id="onboarding-screen" class="onboarding hidden">
+    <div class="onboarding-card">
+      <div class="brand-badge">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+          <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+          <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+        </svg>
+      </div>
+      <h1>Bienvenido a Gestor de Gastos</h1>
+      <p class="onboarding-sub">
+        Controla tus gastos diarios y tu patrimonio de forma <strong>100% local</strong>, rápida y sin registros en la nube.
+      </p>
+
+      <form id="onboarding-form" class="form-stack">
+        <div class="field">
+          <label for="ob-name">¿Cómo te llamas? *</label>
+          <input id="ob-name" type="text" placeholder="Ej. José, Ana..." required autocomplete="off" maxlength="32" />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="ob-currency">Moneda</label>
+            <select id="ob-currency">
+              <option value="EUR" selected>Euro (€)</option>
+              <option value="USD">Dólar ($)</option>
+              <option value="MXN">Peso MX ($)</option>
+              <option value="GBP">Libra (£)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Color de perfil</label>
+            <div id="ob-colors" class="color-picker"></div>
+          </div>
+        </div>
+
+        <div class="onboarding-divider">
+          <span>Patrimonio inicial (opcional, puedes cambiarlo luego)</span>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="ob-cash">💵 Efectivo</label>
+            <input id="ob-cash" type="number" step="0.01" min="0" placeholder="0.00" />
+          </div>
+          <div class="field">
+            <label for="ob-card">💳 Tarjeta / Banco</label>
+            <input id="ob-card" type="number" step="0.01" min="0" placeholder="0.00" />
+          </div>
+          <div class="field">
+            <label for="ob-savings">📈 Ahorro</label>
+            <input id="ob-savings" type="number" step="0.01" min="0" placeholder="0.00" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ob-password">🔒 Contraseña o PIN de acceso (opcional)</label>
+          <input id="ob-password" type="password" placeholder="Ej. 1234 o tu clave" maxlength="32" autocomplete="new-password" />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">
+          Empezar ahora
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- BARRA SUPERIOR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="profile-switcher-btn" class="profile-pill" title="Cambiar o gestionar perfiles">
+          <span id="active-profile-avatar" class="avatar">J</span>
+          <div class="profile-pill-text">
+            <span class="profile-pill-label">Perfil</span>
+            <span id="active-profile-name" class="profile-pill-name">Usuario</span>
+          </div>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="privacy-toggle-btn" class="icon-btn" title="Mostrar u ocultar saldos" aria-label="Mostrar u ocultar saldos">
+          <svg id="eye-icon-open" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" class="hidden">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg id="eye-icon-closed" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        </button>
+        <button id="theme-toggle-btn" class="icon-btn" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" class="hidden">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+        <button id="settings-btn" class="icon-btn" title="Copia de seguridad y ajustes" aria-label="Ajustes">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+        <button id="desktop-add-btn" class="btn btn-primary desktop-only">+ Nuevo movimiento</button>
+      </div>
+    </header>
+
+    <!-- NAVEGACIÓN DE ESCRITORIO / PESTAÑAS -->
+    <nav class="nav-bar" aria-label="Navegación principal">
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" />
+          <rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+        <span>Inicio</span>
+      </button>
+      <button class="nav-item" data-view="wealth">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" /><path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+          <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+        </svg>
+        <span>Patrimonio</span>
+      </button>
+      <button class="nav-item" data-view="transactions">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" />
+          <line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" />
+        </svg>
+        <span>Movimientos</span>
+      </button>
+      <button class="nav-item" data-view="calendar">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        <span>Calendario</span>
+      </button>
+      <button class="nav-item" data-view="stats">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.21 15.89A10 10 0 1 1 8 2.83" /><path d="M22 12A10 10 0 0 0 12 2v10z" />
+        </svg>
+        <span>Resumen</span>
+      </button>
+    </nav>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+      <!-- VISTA 1: INICIO / DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <!-- Tarjeta Hero: Patrimonio + Ahorro (ocultos por defecto) -->
+        <div class="hero-card">
+          <div class="hero-top">
+            <div class="hero-privacy-bar">
+              <span class="hero-label">Resumen financiero</span>
+              <button id="hero-privacy-btn" class="btn btn-glass btn-xs" type="button">
+                <span id="hero-privacy-text">👁 Ver saldos</span>
+              </button>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-glass btn-sm" id="quick-add-expense-btn">− Gasto</button>
+              <button class="btn btn-glass btn-sm" id="quick-add-income-btn">+ Ingreso</button>
+              <button class="btn btn-glass btn-sm" id="quick-add-wealth-btn">+ Patrimonio</button>
+            </div>
+          </div>
+
+          <div class="hero-boxes-grid">
+            <div class="hero-box">
+              <div class="hero-box-top">
+                <div class="hero-box-head">
+                  <span class="hero-label">🏛️ Patrimonio</span>
+                  <span class="hero-box-sub">Cuentas + propiedades e inversiones</span>
+                </div>
+                <button type="button" class="mini-eye-btn" data-reveal-key="hero_wealth" title="Mostrar u ocultar Patrimonio" aria-label="Mostrar u ocultar Patrimonio">👁</button>
+              </div>
+              <div id="hero-total-wealth" class="hero-amount">••••••</div>
+            </div>
+            <div class="hero-box hero-box-savings">
+              <div class="hero-box-top">
+                <div class="hero-box-head">
+                  <span class="hero-label">📈 Ahorro</span>
+                  <span class="hero-box-sub">Cuentas de ahorro</span>
+                </div>
+                <button type="button" class="mini-eye-btn" data-reveal-key="hero_savings" title="Mostrar u ocultar Ahorro" aria-label="Mostrar u ocultar Ahorro">👁</button>
+              </div>
+              <div id="hero-total-savings" class="hero-amount">••••••</div>
+            </div>
+          </div>
+
+          <div class="hero-stats">
+            <div class="hero-stat">
+              <span class="dot dot-income"></span>
+              <div>
+                <span class="stat-label">Ingresos (mes)</span>
+                <strong id="hero-month-income" class="stat-value income">0,00 €</strong>
+              </div>
+            </div>
+            <div class="hero-stat">
+              <span class="dot dot-expense"></span>
+              <div>
+                <span class="stat-label">Gastos (mes)</span>
+                <strong id="hero-month-expense" class="stat-value expense">0,00 €</strong>
+              </div>
+            </div>
+            <div class="hero-stat">
+              <span class="dot dot-balance"></span>
+              <div>
+                <span class="stat-label">Balance (mes)</span>
+                <strong id="hero-month-balance" class="stat-value">0,00 €</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accesos rápidos por cuenta -->
+        <div class="section-header">
+          <h2>Tus cuentas</h2>
+          <button class="link-btn" id="dash-add-account-btn">+ Añadir cuenta</button>
+        </div>
+        <div id="dashboard-accounts-grid" class="accounts-grid"></div>
+
+        <!-- Últimos movimientos -->
+        <div class="section-header">
+          <h2>Últimos movimientos</h2>
+          <button class="link-btn" id="dash-see-all-tx">Ver todos</button>
+        </div>
+        <div id="dashboard-recent-tx" class="tx-list card-list"></div>
+      </section>
+
+      <!-- VISTA 2: PATRIMONIO -->
+      <section id="view-wealth" class="view">
+        <div class="section-header">
+          <div>
+            <h2>Bienes y Patrimonio</h2>
+            <p class="section-sub">Propiedades, inversiones, cripto, vehículos y otros activos</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="wealth-add-asset-btn">+ Añadir patrimonio</button>
+        </div>
+
+        <div class="wealth-summary-bar" id="wealth-distribution-bar"></div>
+        <div id="wealth-assets-list" class="wealth-grid"></div>
+
+        <div class="section-header" style="margin-top: 28px;">
+          <div>
+            <h2>Cuentas y Dinero</h2>
+            <p class="section-sub">Efectivo, tarjetas, cuentas bancarias y ahorro</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary btn-sm" id="wealth-transfer-btn">⇄ Transferir</button>
+            <button class="btn btn-secondary btn-sm" id="wealth-add-account-btn">+ Añadir cuenta</button>
+          </div>
+        </div>
+
+        <div id="wealth-accounts-list" class="wealth-grid"></div>
+
+        <!-- Comparativa entre perfiles (si hay más de 1) -->
+        <div id="multi-profile-summary" class="card hidden" style="margin-top: 20px;">
+          <div class="section-header" style="margin-top: 0;">
+            <h3>Patrimonio por persona</h3>
+            <strong id="global-wealth-total"></strong>
+          </div>
+          <div id="multi-profile-list" class="profile-summary-list"></div>
+        </div>
+      </section>
+
+      <!-- VISTA 3: MOVIMIENTOS -->
+      <section id="view-transactions" class="view">
+        <div class="section-header">
+          <h2>Movimientos</h2>
+          <button class="btn btn-primary btn-sm" id="tx-add-btn">+ Nuevo</button>
+        </div>
+
+        <!-- Filtros rápidos -->
+        <div class="filters-bar card">
+          <input id="filter-search" type="search" placeholder="Buscar por concepto, categoría o cuenta..." class="search-input" />
+          <div class="filter-controls">
+            <select id="filter-month" aria-label="Filtrar por mes"></select>
+            <select id="filter-type" aria-label="Filtrar por tipo">
+              <option value="all">Todos los tipos</option>
+              <option value="expense">Solo gastos</option>
+              <option value="income">Solo ingresos</option>
+              <option value="transfer">Transferencias</option>
+            </select>
+            <select id="filter-account" aria-label="Filtrar por cuenta">
+              <option value="all">Todas las cuentas</option>
+            </select>
+            <select id="filter-category" aria-label="Filtrar por categoría">
+              <option value="all">Todas las categorías</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="tx-filtered-summary" class="filtered-summary"></div>
+        <div id="transactions-full-list" class="tx-list card-list"></div>
+      </section>
+
+      <!-- VISTA 4: CALENDARIO DE GASTOS -->
+      <section id="view-calendar" class="view">
+        <div class="section-header">
+          <div>
+            <h2>Calendario de gastos</h2>
+            <p class="section-sub">Toca cualquier día para ver o añadir gastos</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="cal-today-btn">Hoy</button>
+        </div>
+
+        <div class="card calendar-card">
+          <div class="calendar-header">
+            <button class="icon-btn" id="cal-prev-btn" aria-label="Mes anterior">◀</button>
+            <div class="calendar-month-title">
+              <strong id="cal-month-label">Mes Año</strong>
+              <span id="cal-month-total" class="calendar-month-total"></span>
+            </div>
+            <button class="icon-btn" id="cal-next-btn" aria-label="Mes siguiente">▶</button>
+          </div>
+
+          <div class="calendar-weekdays">
+            <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+          </div>
+
+          <div id="calendar-grid" class="calendar-grid"></div>
+        </div>
+
+        <div class="section-header">
+          <h3 id="cal-selected-day-title">Movimientos del día</h3>
+          <button class="btn btn-primary btn-sm" id="cal-add-day-tx-btn">+ Gasto este día</button>
+        </div>
+        <div id="cal-selected-day-list" class="tx-list card-list"></div>
+      </section>
+
+      <!-- VISTA 5: RESUMEN / ESTADÍSTICAS -->
+      <section id="view-stats" class="view">
+        <div class="section-header">
+          <h2>Resumen mensual</h2>
+          <select id="stats-month-select" class="compact-select" aria-label="Mes del resumen"></select>
+        </div>
+
+        <div class="stats-grid">
+          <div class="card">
+            <h3>Gastos por categoría</h3>
+            <div id="stats-donut-wrap" class="donut-wrap"></div>
+            <div id="stats-category-legend" class="legend-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Gastos por método de pago</h3>
+            <p class="section-sub">Efectivo vs tarjetas y cuentas</p>
+            <div id="stats-payment-methods" class="bars-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTÓN FLOTANTE RAPIDO (FAB) -->
+    <button id="fab-add-tx" class="fab" title="Añadir gasto o ingreso (Atajo: N)" aria-label="Añadir movimiento">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- MODAL: AÑADIR / EDITAR MOVIMIENTO -->
+  <div id="tx-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tx-modal-title">Nuevo movimiento</h3>
+        <button class="icon-btn close-modal" data-close="tx-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="tx-form" class="form-stack">
+        <input type="hidden" id="tx-id" />
+
+        <!-- Selector tipo -->
+        <div class="segmented" id="tx-type-segmented">
+          <button type="button" class="seg-btn active" data-type="expense">Gasto</button>
+          <button type="button" class="seg-btn" data-type="income">Ingreso</button>
+          <button type="button" class="seg-btn" data-type="transfer">Transferir</button>
+        </div>
+
+        <!-- Importe grande -->
+        <div class="amount-input-wrap">
+          <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="0.00" required inputmode="decimal" />
+          <span id="tx-currency-symbol" class="amount-currency">€</span>
+        </div>
+
+        <!-- Cuenta origen / método de pago (Pills rápidos) -->
+        <div class="field">
+          <label id="tx-account-label">Pagado con (Efectivo, Tarjeta, Cuenta...)</label>
+          <div id="tx-account-pills" class="pills-grid"></div>
+        </div>
+
+        <!-- Cuenta destino (solo transferencias) -->
+        <div class="field hidden" id="tx-to-account-wrap">
+          <label>Hacia la cuenta</label>
+          <div id="tx-to-account-pills" class="pills-grid"></div>
+        </div>
+
+        <!-- Categorías rápidas (solo gasto / ingreso) -->
+        <div class="field" id="tx-category-wrap">
+          <label>Categoría</label>
+          <div id="tx-category-pills" class="category-grid"></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field" style="flex: 1.5;">
+            <label for="tx-note">Concepto / Nota (opcional)</label>
+            <input id="tx-note" type="text" placeholder="Ej. Café, Mercadona, Gasolina..." maxlength="80" autocomplete="off" />
+          </div>
+          <div class="field" style="flex: 1;">
+            <label for="tx-date">Fecha</label>
+            <input id="tx-date" type="date" required />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="tx-delete-btn" class="btn btn-danger hidden">Eliminar</button>
+          <button type="submit" class="btn btn-primary btn-lg" style="flex: 1;">Guardar movimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AÑADIR / EDITAR BIEN DE PATRIMONIO (Propiedades, Inversiones, etc.) -->
+  <div id="asset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="asset-modal-title">Añadir patrimonio</h3>
+        <button class="icon-btn close-modal" data-close="asset-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="asset-form" class="form-stack">
+        <input type="hidden" id="asset-id" />
+
+        <div class="field">
+          <label for="asset-name">Nombre del bien o inversión *</label>
+          <input id="asset-name" type="text" placeholder="Ej. Piso centro, ETF S&P 500, Coche, Bitcoin..." required maxlength="50" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label>Tipo de patrimonio</label>
+          <div id="asset-type-pills" class="pills-grid"></div>
+        </div>
+
+        <div class="field">
+          <label for="asset-value">Valor estimado actual</label>
+          <input id="asset-value" type="number" step="0.01" min="0" placeholder="0.00" required inputmode="decimal" />
+        </div>
+
+        <div class="field">
+          <label for="asset-note">Detalles / Notas (opcional)</label>
+          <input id="asset-note" type="text" placeholder="Ej. Valor de mercado, broker, matrícula..." maxlength="80" autocomplete="off" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="asset-delete-btn" class="btn btn-danger hidden">Eliminar</button>
+          <button type="submit" class="btn btn-primary btn-lg" style="flex: 1;">Guardar patrimonio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AÑADIR / EDITAR CUENTA -->
+  <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="account-modal-title">Añadir patrimonio</h3>
+        <button class="icon-btn close-modal" data-close="account-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="account-form" class="form-stack">
+        <input type="hidden" id="acc-id" />
+
+        <div class="field">
+          <label for="acc-name">Nombre de la cuenta o activo *</label>
+          <input id="acc-name" type="text" placeholder="Ej. Efectivo cartera, Tarjeta BBVA, Ahorros..." required maxlength="40" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label>Tipo de patrimonio / método de pago</label>
+          <div id="acc-type-pills" class="pills-grid"></div>
+        </div>
+
+        <div class="field">
+          <label for="acc-balance">Saldo actual</label>
+          <input id="acc-balance" type="number" step="0.01" placeholder="0.00" required inputmode="decimal" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="acc-delete-btn" class="btn btn-danger hidden">Eliminar</button>
+          <button type="submit" class="btn btn-primary btn-lg" style="flex: 1;">Guardar cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PERFILES -->
+  <div id="profiles-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Perfiles locales</h3>
+        <button class="icon-btn close-modal" data-close="profiles-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="profiles-list" class="profiles-list"></div>
+
+      <div class="onboarding-divider">
+        <span>Crear nuevo perfil</span>
+      </div>
+
+      <form id="new-profile-form" class="form-stack">
+        <div class="field-row">
+          <div class="field" style="flex: 1.5;">
+            <label for="np-name">Nombre *</label>
+            <input id="np-name" type="text" placeholder="Ej. María, Pareja, Personal..." required maxlength="32" autocomplete="off" />
+          </div>
+          <div class="field" style="flex: 1;">
+            <label for="np-currency">Moneda</label>
+            <select id="np-currency">
+              <option value="EUR">Euro (€)</option>
+              <option value="USD">Dólar ($)</option>
+              <option value="MXN">Peso MX ($)</option>
+              <option value="GBP">Libra (£)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Color</label>
+          <div id="np-colors" class="color-picker"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">+ Crear perfil</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AJUSTES Y COPIA DE SEGURIDAD -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Ajustes y datos locales</h3>
+        <button class="icon-btn close-modal" data-close="settings-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="form-stack">
+        <div class="info-box">
+          <strong>🔒 100% Local y Privado</strong>
+          <p>Todos tus datos se guardan exclusivamente en este dispositivo (<code>localStorage</code>). Nada se envía a internet.</p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="set-profile-name">Nombre del perfil activo</label>
+            <input id="set-profile-name" type="text" maxlength="32" />
+          </div>
+          <div class="field">
+            <label for="set-profile-currency">Moneda</label>
+            <select id="set-profile-currency">
+              <option value="EUR">Euro (€)</option>
+              <option value="USD">Dólar ($)</option>
+              <option value="MXN">Peso MX ($)</option>
+              <option value="GBP">Libra (£)</option>
+            </select>
+          </div>
+        </div>
+        <button id="save-profile-settings-btn" class="btn btn-secondary">Guardar cambios del perfil</button>
+
+        <div class="onboarding-divider">
+          <span>Seguridad y contraseña</span>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="set-password">Contraseña o PIN de acceso (vacío = sin bloqueo)</label>
+            <input id="set-password" type="password" placeholder="Nueva contraseña o PIN" maxlength="32" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="btn-group">
+          <button id="save-password-btn" class="btn btn-secondary" style="flex:1;">🔒 Guardar contraseña</button>
+          <button id="lock-now-btn" class="btn btn-secondary hidden">Bloquear ahora</button>
+        </div>
+
+        <div class="onboarding-divider">
+          <span> Atajo de Apple Pay (iPhone)</span>
+        </div>
+
+        <div class="applepay-box">
+          <div class="applepay-head">
+            <div>
+              <span class="kicker">AUTOMATIZACIÓN IPHONE</span>
+              <strong>Registrar pagos con Apple Pay</strong>
+            </div>
+            <button type="button" id="test-applepay-btn" class="btn btn-secondary btn-sm">Probar ahora</button>
+          </div>
+          <p class="applepay-desc">
+            Conecta la app <strong>Atajos</strong> de tu iPhone (evento <em>Transacción</em>) para que cada pago de Apple Pay se registre solo y descuente el saldo automáticamente.
+          </p>
+
+          <div class="field">
+            <label for="applepay-account-select">Cuenta donde descontar pagos de Apple Pay</label>
+            <select id="applepay-account-select"></select>
+          </div>
+
+          <div class="shortcut-url-box">
+            <small>URL para la acción "Abrir URL" en Atajos:</small>
+            <code id="shortcut-url-preview"></code>
+            <button type="button" id="copy-shortcut-url-btn" class="btn btn-primary btn-sm">Copiar URL base</button>
+          </div>
+
+          <ol class="mini-steps">
+            <li>Abre <strong>Atajos</strong> en iPhone → <strong>Automatización</strong> → <strong>+</strong> → <strong>Transacción</strong>.</li>
+            <li>Elige tus tarjetas, marca <em>Ejecutar inmediatamente</em> y pulsa <strong>Nueva automatización en blanco</strong>.</li>
+            <li>Añade <strong>Abrir URL</strong> y pega la URL de arriba rellenando <code>amount</code> con <em>Importe</em> y <code>merchant</code> con <em>Comercio</em>.</li>
+          </ol>
+        </div>
+
+        <div class="onboarding-divider">
+          <span>Copias de seguridad</span>
+        </div>
+
+        <div class="btn-stack">
+          <button id="export-json-btn" class="btn btn-secondary">⬇ Exportar copia completa (JSON)</button>
+          <button id="export-csv-btn" class="btn btn-secondary">📊 Exportar movimientos a Excel (CSV)</button>
+          <label class="btn btn-secondary file-btn">
+            ⬆ Importar copia (JSON)
+            <input id="import-json-input" type="file" accept=".json,application/json" hidden />
+          </label>
+        </div>
+
+        <div class="onboarding-divider">
+          <span>Zona de peligro</span>
+        </div>
+        <button id="reset-all-btn" class="btn btn-danger">Borrar todos los datos locales</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
